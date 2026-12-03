@@ -202,5 +202,5 @@ console.log(`${lessonViews} DR09 core/scenario views: interactive sequences, ER 
 location.hash='#subservices/DR09.03/13';run('render()');document.querySelector('[data-d9-choice="section"]').click();document.querySelector('[data-d9-field="data"]').click();
 let sourceChoice=document.querySelector('#conciseImplementation .method-select');sourceChoice.value='d9Draft';sourceChoice.onchange({target:sourceChoice});assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
 document.querySelector('[data-d9-choice="licence"]').click();document.querySelector('[data-d9-field="expiry_date"]').click();assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
-assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'#subservices/DR09.03/0');
+assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'dr09-refactor.html');
 console.log('Row-field-to-Java tracing, source-switch highlighting and direct header navigation passed.');
