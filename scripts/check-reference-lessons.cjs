@@ -154,8 +154,8 @@ for(const service of services){
    assert(!document.querySelector('main').textContent.includes('undefined'),location.hash);
    assert.equal(document.querySelectorAll('#conciseService option').length,7);
    if(service.code!=='DR09.02'){
-    assert.equal(document.querySelectorAll('.dr09-er-node').length,8);
-    assert.equal(document.querySelectorAll('.dr09-er-edge').length,6);
+    assert.equal(document.querySelectorAll('.dr09-er-node').length,10);
+    assert.equal(document.querySelectorAll('.dr09-er-edge').length,8);
     const scenarioSelect=document.querySelector('#dr09Scenario');assert.equal(scenarioSelect.value,scenario);
     for(const button of document.querySelectorAll('[data-d9-choice]')){
      button.click();assert.equal(document.querySelector(`[data-d9-node="${button.dataset.d9Choice}"]`).getAttribute('aria-pressed'),'true');
@@ -172,14 +172,20 @@ for(const service of services){
 run(`{
  for(const [code,op] of Object.entries(currentDr09Operations)){
   const service=studyService(code),frames=dr09LessonFrames(service),by=id=>frames.find(f=>f.id===id);
-  if(frames.length!==22)throw Error('Expected 22 detailed checkpoints');
-  if(frames.filter(f=>f.stage===0).length!==6||frames.filter(f=>f.stage===1).length!==6||frames.filter(f=>f.stage===2).length!==10)throw Error('Incomplete core stage');
+  if(frames.length!==26)throw Error('Expected 26 detailed checkpoints');
+  if(frames.filter(f=>f.stage===0).length!==6||frames.filter(f=>f.stage===1).length!==10||frames.filter(f=>f.stage===2).length!==10)throw Error('Incomplete core stage');
   for(const frame of frames)for(const ref of frame.refs)if(!evidence[ref])throw Error('Unknown proof '+ref);
   const initial=dr09Rows(service,by('request')),pending=dr09Rows(service,by('persist')),draft=dr09Rows(service,by('draftCommit')),mutation=dr09Rows(service,by('mutate')),receipt=dr09Rows(service,by('receipt')),final=dr09Rows(service,by('commit'));
+  const splitRows=dr09Rows(service,by('split')),copiedRows=dr09Rows(service,by('copy'));
+  if(splitRows.app.data.parent_application_id!==2900||splitRows.sibling.data.parent_application_id!==2900)throw Error('Missing child-parent links');
+  if(copiedRows.section.data.application_id!==2901||copiedRows.app.data.license_ids.join()!=='2502'||copiedRows.sibling.data.license_ids.join()!=='2503')throw Error('Products crossed child boundaries');
+  if(final.parent.data.status!=='COMPLETED'||final.app.data.status!=='APPROVED'||final.sibling.data.status!=='REJECTED')throw Error('Mixed review rollup wrong');
+  if(final.receipt.data.approved_payload.products.length!==1||final.receipt.data.approved_payload.products[0].license_id!==2502)throw Error('Sibling leaked into child approval');
+  if(op.type==='TERMINATE'&&dr09Rows(service,by('payment')).parent.data.status==='AWAITING_PAYMENT')throw Error('Free cancellation charged');
   if(initial.app.data!==null||initial.receipt.data!==null)throw Error('Rows appeared too early');
-  if(!pending.app.state.includes('Pending')||!draft.app.state.includes('Committed'))throw Error('Draft commit boundary hidden');
+  if(!pending.parent.state.includes('Pending')||!draft.parent.state.includes('Committed'))throw Error('Draft commit boundary hidden');
   if(draft.licence.data.id!==2502||draft.registration.data.registration_id!==2402||draft.snapshot.data.product_name!=='Product B')throw Error('Draft changed Profile');
-  if(mutation.receipt.data!==null||receipt.receipt.data.application_id!==2900||!receipt.receipt.state.includes('Pending')||final.receipt.state!=='Committed')throw Error('Receipt atomic state wrong');
+  if(mutation.receipt.data!==null||receipt.receipt.data.application_id!==2901||!receipt.receipt.state.includes('Pending')||final.receipt.state!=='Committed')throw Error('Receipt atomic state wrong');
   if(final.other.data.status!=='ACTIVE'||final.profile.data.status!=='ACTIVE')throw Error('Unselected A or profile terminated');
   if(op.type==='RENEW'&&(final.licence.data.renewed_count!==1||final.licence.data.expiry_date!=='2029-12-01T00:00:00Z'))throw Error('Renewal result wrong');
   if(op.type==='UPDATE')for(const [key,value]of Object.entries(op.change))if(final.snapshot.data[key]!==value)throw Error('Change not reflected in inspector');
@@ -187,7 +193,7 @@ run(`{
   const rollback=dr09LessonFrames(service,'rollback').at(-1),restored=dr09Rows(service,rollback);
   if(restored.app.data.status!=='APPROVED'||restored.receipt.data!==null||restored.licence.data.status!=='ACTIVE'||restored.licence.data.renewed_count!==0||restored.snapshot.data.product_name!=='Product B')throw Error('Rollback retained pending work');
   const duplicate=dr09LessonFrames(service,'duplicate').map(f=>dr09Rows(service,f));if(duplicate.some(rows=>JSON.stringify(rows)!==JSON.stringify(final)))throw Error('Duplicate mutated committed result');
-  const stale=dr09Rows(service,dr09LessonFrames(service,'stale').at(-1));if(stale.app.data.status!=='DRAFT'||stale.section.data.data.source_product.pack_size!=='Box 10'||stale.snapshot.data.pack_size!=='Box 12 from another operation')throw Error('Stale source overwrote frozen snapshot');
+  const stale=dr09Rows(service,dr09LessonFrames(service,'stale').at(-1));if(stale.parent.data.status!=='DRAFT'||stale.section.data.data.source_product.pack_size!=='Box 10'||stale.snapshot.data.pack_size!=='Box 12 from another operation')throw Error('Stale source overwrote frozen snapshot');
  }
 }`);
 // Sequence navigation preserves scenario; table selection synchronizes Kafka highlights and source.
@@ -202,5 +208,5 @@ console.log(`${lessonViews} DR09 core/scenario views: interactive sequences, ER 
 location.hash='#subservices/DR09.03/13';run('render()');document.querySelector('[data-d9-choice="section"]').click();document.querySelector('[data-d9-field="data"]').click();
 let sourceChoice=document.querySelector('#conciseImplementation .method-select');sourceChoice.value='d9Draft';sourceChoice.onchange({target:sourceChoice});assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
 document.querySelector('[data-d9-choice="licence"]').click();document.querySelector('[data-d9-field="expiry_date"]').click();assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
-assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'dr09-refactor.html');
+assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'#subservices/DR09.03/0');
 console.log('Row-field-to-Java tracing, source-switch highlighting and direct header navigation passed.');
