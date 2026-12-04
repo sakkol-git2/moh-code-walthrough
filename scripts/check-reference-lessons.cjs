@@ -211,4 +211,16 @@ document.querySelector('[data-d9-choice="licence"]').click();document.querySelec
 assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'#subservices/DR09.03/0');
 console.log('Row-field-to-Java tracing, source-switch highlighting and direct header navigation passed.');
 
-for(let i=0;i<14;i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09ErPanel"));assert(document.querySelector("#conciseImplementation pre"));}
+for(let i=0;i<run("dr09RegistrationFrames().length");i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09ErPanel"));assert(document.querySelector("#conciseImplementation pre"));}
+
+run(`{
+ const frames=dr09RegistrationFrames(), rows=id=>dr09RegistrationRows(frames.find(f=>f.id===id));
+ if(frames.length<26)throw Error('Registration checkpoints too coarse');
+ if(rows('persist').header.data||rows('saveHeader').section.data)throw Error('Draft rows appeared before their write');
+ if(rows('copy').section.data.application_id!==2900||rows('copyProduct').section.data.application_id!==2901)throw Error('Child product copied too early');
+ if(rows('replay').licence.data||rows('mutate').snapshot.data)throw Error('Profile rows appeared too early');
+ if(rows('saveSnapshot').snapshot.data.source_application_id!==2901)throw Error('Wrong child lineage');
+ if(rows('flush').licence.state!=='Pending registration'||rows('commit').licence.state!=='Committed result')throw Error('Flush mistaken for commit');
+ for(const frame of frames)for(const ref of frame.refs)if(!evidence[ref])throw Error('Missing registration source');
+}`);
+console.log('Detailed registration transitions and all checkpoints passed.');
