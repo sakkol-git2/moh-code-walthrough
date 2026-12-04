@@ -74,29 +74,6 @@ function dr09Checkpoint(service, frame) {
  return (registration ? register : failure)[frame.id] || (!registration && operationSteps[frame.id]) || shared[frame.id];
 }
 
-// Only show relationships involved in this step. Pending objects and cross-service
-// snapshots have different lifetimes from the rows on either side of a local FK.
-function dr09RelationDiagram(service, frame) {
- const registration=service.code==='DR09';
- const draft=registration?'Product row':'Product section';
- const owner=frame.stage===0||['evidence','billing','recheck'].includes(frame.id)?'Main application':'Child application';
- const membership=[owner,'1 → many',draft];
- const children=['Main application','1 → many','Child applications'];
- const issued=['Registration','1 → 1','Licence'];
- const detail=['Registration','1 → 1','Product detail'];
- const source=['Draft section','snapshot of','Profile licence and detail'];
- const relationship={
-  saveHeader:['Main application','1 → 1','Detail header'],saveProducts:membership,
-  persist:registration?null:membership,draftCommit:membership,evidence:membership,billing:membership,
-  preserve:membership,freeze:source,recheck:source,split:children,childReview:children,returned:children,review:children,
-  copy:registration?['Child application','1 → 1','Detail header']:membership,copyProduct:membership,kafka:membership,
-  targets:issued,mutate:issued,saveSnapshot:detail,sync:issued,staleBefore:source,staleFailure:source,staleAfter:source
- }[frame.id];
- if(!relationship)return '';
- const [left,edge,right]=relationship;
- return '<div class="dr09-relation" aria-label="Entity relationship"><span>'+left+'</span><small>'+edge+'</small><span>'+right+'</span></div>';
-}
-
 function dr09LessonRoute(code,index,scenario) {
  return '#subservices/'+code+'/'+index+(scenario==='success'?'':'/'+scenario);
 }
@@ -121,13 +98,14 @@ function conciseSubservices(code='DR09.03',index=0,scenario='success') {
   const from=e.line+step.start-1, to=from+snippet.split('\n').length-1;
   const url='https://github.com/Techo-Startup-Center/'+e.repo+'/blob/'+e.rev+'/'+e.path+'#L'+from+'-L'+to;
   panels='<section class="panel" id="dr09CheckpointDiagram"><small>'+subserviceStageNames[frame.stage]+' · '+(index+1)+' / '+frames.length+'</small><h2>'+escapeHtml(frame.title)+'</h2>'+
-   '<div class="dr09-step-diagram"><strong>'+escapeHtml(step.source)+'</strong><span>→ '+escapeHtml(step.action)+' →</span><strong>'+escapeHtml(step.result)+'</strong></div>'+dr09RelationDiagram(service,frame)+'<p>'+escapeHtml(frame.text)+'</p></section>'+
-   '<section class="panel" id="conciseImplementation"><h2>Code inspection</h2><a href="'+url+'">'+escapeHtml(e.path.split('/').pop())+' · L'+from+'–'+to+'</a>'+pre(snippet)+'</section>';
+   '<div class="dr09-step-diagram"><strong>'+escapeHtml(step.source)+'</strong><span>→ '+escapeHtml(step.action)+' →</span><strong>'+escapeHtml(step.result)+'</strong></div><p>'+escapeHtml(frame.text)+'</p></section>'+
+   '<section class="panel" id="dr09ErPanel"></section><section class="panel" id="conciseImplementation"><h2>Code inspection</h2><a href="'+url+'">'+escapeHtml(e.path.split('/').pop())+' · L'+from+'–'+to+'</a>'+pre(snippet)+'</section>';
  }
  main.innerHTML='<h1>DR09 · Core flow</h1><label class="field">Operation <select id="conciseService">'+services.map(s=>option(s.code,s.code+' · '+s.name,s.code===service.code)).join('')+'</select></label>'+
  (supported&&service.code!=='DR09'?'<label class="field">Scenario <select id="dr09Scenario">'+Object.entries(dr09Scenarios).map(([v,l])=>option(v,l,v===scenario)).join('')+'</select></label>':'')+
  (supported?'<nav class="concise-stages">'+stageLinks+'</nav><label class="field">Checkpoint <select id="conciseCheckpoint">'+frames.map((f,i)=>option(i,(i+1)+' · '+f.title,i===index)).join('')+'</select></label>':'')+panels+
  (supported?'<div class="choices">'+(index?'<a class="btn light" href="'+route(index-1)+'">← Previous</a>':'')+(index+1<frames.length?'<a class="btn" href="'+route(index+1)+'">Next checkpoint →</a>':'')+'</div>':'');
+ if(step)mountDr09ER(service,frames,index,scenario);
  main.querySelector('#conciseService').onchange=e=>{location.hash=dr09LessonRoute(e.target.value,0,'success');};
  if(supported)main.querySelector('#conciseCheckpoint').onchange=e=>{location.hash=route(Number(e.target.value));};
  const select=main.querySelector('#dr09Scenario');

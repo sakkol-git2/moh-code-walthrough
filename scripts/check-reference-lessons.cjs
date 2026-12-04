@@ -139,6 +139,27 @@ for(const hash of ['#services/DR06.01','#subservices/DR08.04/0','#study/DR08.01'
 location.hash='#services/DR09';run('render()');let family=document.querySelector('#serviceFamily');family.value='all';family.onchange();assert.equal(document.querySelectorAll('#serviceCards a').length,10);
 for(const el of document.querySelectorAll('#serviceCards a'))assert(!/DR(?:06|08)\./.test(el.textContent));
 location.hash='#core';run('render()');for(const a of document.querySelectorAll('main a'))assert(!/^#dr(?:06|08)-(renewal|change|party|output)/.test(a.getAttribute('href')));
+function assertDr09CheckpointER(code,index,scenario='success'){
+ const expected=run(`dr09Rows(studyService('${code}'),dr09LessonFrames(studyService('${code}'),'${scenario}')[${index}])`);
+ const accessed=run(`dr09LessonFrames(studyService('${code}'),'${scenario}')[${index}].access || []`);
+ const nodes=document.querySelectorAll('#dr09ErPanel [data-d9-node]');
+ assert(nodes.length>=10,'Checkpoint ER diagram is visible');
+ const snippet=document.querySelector('#conciseImplementation pre').textContent;
+ for(const node of nodes){
+  const id=node.dataset.d9Node;
+  assert.equal(node.querySelector('.dr09-state').textContent,expected[id].state);
+  assert.equal(node.classList.contains('accessed'),accessed.includes(id));
+  node.onclick();
+  assert.equal(node.getAttribute('aria-pressed'),'true');
+  assert(document.querySelector('#dr09RowInspector').textContent.includes(expected[id].state));
+  assert(!document.querySelector('#dr09RowInspector details').hasAttribute('open'));
+ }
+ const relation=document.querySelector('#dr09ErPanel [data-d9-link]');
+ relation.onclick();
+ assert(document.querySelector('#dr09ErPanel [data-d9-edge].selected'));
+ assert(document.querySelector('#dr09RowInspector').textContent.includes(relation.textContent));
+ assert.equal(document.querySelector('#conciseImplementation pre').textContent,snippet,'ER selection preserves checkpoint-specific source');
+}
 let lessonViews=0;
 for(const service of services){
  for(const scenario of service.code==='DR09.02'?['success']:['success','stale','rollback','duplicate']){
@@ -151,7 +172,7 @@ for(const service of services){
    }else{
     assert.equal(document.querySelector('#conciseCheckpoint').value,String(index));
     assert(document.querySelector('#dr09CheckpointDiagram .dr09-step-diagram'));
-    assert(!document.querySelector('#dr09ErPanel'));
+    assertDr09CheckpointER(service.code,index,scenario);
     const file=document.querySelector('#conciseImplementation a');
     assert.match(file.getAttribute('href'),/\/blob\/[0-9a-f]+\/.+#L\d+-L\d+$/);
     const snippet=document.querySelector('#conciseImplementation pre').textContent;
@@ -195,7 +216,7 @@ location.hash='#subservices/DR09.03/0';run('render()');
 let scenario=document.querySelector('#dr09Scenario');scenario.value='rollback';scenario.onchange({target:scenario});assert.equal(location.hash,'#subservices/DR09.03/0/rollback');
 run('render()');let checkpoint=document.querySelector('#conciseCheckpoint');checkpoint.value='2';checkpoint.onchange({target:checkpoint});assert.equal(location.hash,'#subservices/DR09.03/2/rollback');
 console.log(lessonViews+' operation checkpoints verified');
-for(let i=0;i<run("dr09RegistrationFrames().length");i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09CheckpointDiagram"));assert(document.querySelector("#conciseImplementation pre"));}
+for(let i=0;i<run("dr09RegistrationFrames().length");i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09CheckpointDiagram"));assert(document.querySelector("#conciseImplementation pre"));assertDr09CheckpointER("DR09",i);}
 
 run(`{
  const frames=dr09RegistrationFrames(), rows=id=>dr09RegistrationRows(frames.find(f=>f.id===id));
