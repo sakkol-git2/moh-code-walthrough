@@ -1,5 +1,6 @@
 // Each stage has a single checkpoint list; metadata also drives ER access and transaction state.
 function currentDr09Steps(service,operation){
+ if(service.code==='DR09')return dr09RegistrationFrames();
  const base=compactDr09Steps(service,operation);
  const step=(source,id,stage,title,method,text,access,options={})=>({...base[source],id,stage,title,method,text,access,...options});
  const frames = [

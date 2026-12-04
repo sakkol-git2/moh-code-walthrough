@@ -152,7 +152,7 @@ for(const service of services){
    assert(document.querySelector('#conciseDocuments').compareDocumentPosition(document.querySelector('#dr09Sequence'))&4);
    assert(document.querySelector('#conciseImplementation pre'));
    assert(!document.querySelector('main').textContent.includes('undefined'),location.hash);
-   assert.equal(document.querySelectorAll('#conciseService option').length,7);
+   assert.equal(document.querySelectorAll('#conciseService option').length,8);
    if(service.code!=='DR09.02'){
     assert.equal(document.querySelectorAll('.dr09-er-node').length,10);
     assert.equal(document.querySelectorAll('.dr09-er-edge').length,8);
@@ -170,7 +170,7 @@ for(const service of services){
 }
 // Observable row-state transitions: no new Profile results on save; atomic rollback and replay.
 run(`{
- for(const [code,op] of Object.entries(currentDr09Operations)){
+ for(const [code,op] of Object.entries(currentDr09Operations).filter(([code])=>code!=='DR09')){
   const service=studyService(code),frames=dr09LessonFrames(service),by=id=>frames.find(f=>f.id===id);
   if(frames.length!==26)throw Error('Expected 26 detailed checkpoints');
   if(frames.filter(f=>f.stage===0).length!==6||frames.filter(f=>f.stage===1).length!==10||frames.filter(f=>f.stage===2).length!==10)throw Error('Incomplete core stage');
@@ -210,3 +210,5 @@ let sourceChoice=document.querySelector('#conciseImplementation .method-select')
 document.querySelector('[data-d9-choice="licence"]').click();document.querySelector('[data-d9-field="expiry_date"]').click();assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
 assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'#subservices/DR09.03/0');
 console.log('Row-field-to-Java tracing, source-switch highlighting and direct header navigation passed.');
+
+for(let i=0;i<14;i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09ErPanel"));assert(document.querySelector("#conciseImplementation pre"));}

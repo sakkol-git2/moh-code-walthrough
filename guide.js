@@ -70,7 +70,7 @@ function render(){
   const dr09Old=/^#(?:subservice-flow|service-lesson|lifecycle|lifecycle-guide)\/(?:DR09\/)?(DR09\.\d{2})/.exec(location.hash);
   if(dr09Old&&drServiceCatalog.some(s=>s.code===dr09Old[1])){const notice=document.querySelector('.implementation-notice');if(notice)notice.hidden=true;conciseSubservices(dr09Old[1],0);return;}
 
-  const concise=/^#subservices(?:\/(DR09\.[0-9]{2})\/([0-9]{1,2})(?:\/(success|stale|rollback|duplicate))?)?$/.exec(location.hash);
+  const concise=/^#subservices(?:\/(DR09(?:\.[0-9]{2})?)\/([0-9]{1,2})(?:\/(success|stale|rollback|duplicate))?)?$/.exec(location.hash);
   if(concise&&(!concise[1]||drServiceCatalog.some(s=>s.code===concise[1]))){const notice=document.querySelector('.implementation-notice');if(notice)notice.hidden=true;conciseSubservices(concise[1]||'DR09.03',Number(concise[2]||0),concise[3]||'success');return;}
   const studyRoute=!location.hash||/^#(?:study|study-lab|deep|reference-db|architecture)(?:\/|$)/.test(location.hash);
   const notice=document.querySelector('.implementation-notice');
