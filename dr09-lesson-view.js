@@ -1,19 +1,135 @@
-function dr09LessonRoute(code,index,scenario){return '#subservices/'+code+'/'+index+(scenario==='success'?'':'/'+scenario);}
-function conciseSubservices(code='DR09.03',index=0,scenario='success'){
- const service=drServiceCatalog.find(s=>s.code===code&&s.family==='DR09')||drServiceCatalog.find(s=>s.code==='DR09.03');
- const op=currentDr09Operations[service.code];if(!op||service.code==='DR09')scenario='success';
- const frames=dr09LessonFrames(service,scenario);index=Math.min(Math.max(index,0),frames.length-1);const frame=frames[index],route=i=>dr09LessonRoute(service.code,i,scenario);
- const firstStage=stage=>frames.findIndex(f=>f.stage===stage);
- main.innerHTML='<div class="tag">DR09 / Core flow</div><h1>'+service.code+' · '+escapeHtml(service.name)+'</h1><p class="lead">Read the requirements first. Then follow Save, Submit and Approve through the sequence, database rows and exact source. Select any checkpoint or table to inspect it.</p><label class="field">DR09 operation <select id="conciseService">'+drServiceCatalog.filter(s=>s.code==='DR09'||s.code.startsWith('DR09.')).map(s=>s.code==='DR09'?'<option value="DR09" '+(service.code==='DR09'?'selected':'')+'>DR09 · Registration</option>':studyOption(s,service.code)).join('')+'</select></label><section class="panel check" id="conciseDocuments"><div class="tag">Read first</div><h2>What this operation does</h2><p>'+(op?op.effect:'Free Sale Certificate needs its own request, output and runtime implementation. Renewal, update and cancellation do not implement this operation.')+'</p><p><strong>Certificate type in subservice master:</strong> '+escapeHtml(service.certificate)+'. The inspected implementation uses explicitly selected product licences. This lesson explains the code; it does not settle any absent business rule.</p>'+(op?'<p><strong>Required evidence:</strong> '+op.documents+'</p><p><strong>Operation dispatch:</strong> <code>'+op.runtime+'</code>'+(op.option?' · <strong>Change and billing option:</strong> <code>'+op.option+'</code>':'')+'.</p>'+(service.code==='DR09'?'<p>Registration creates new product records after each child approval. Main 2900 carries products B and C. Child B 2901 is approved and C 2902 is rejected.</p>':'<p>Operation example: profile 209 already owns Product A licence 2501 and Product B licence 2502. This batch selects B and C (licence 2503). Main 2900 splits into child B 2901 and child C 2902. B is approved and C is rejected in the fixture. Parent section 2912 is copied to child section 2921; Profile registration/detail 2402 and licence 2502 already exist. Only establishment_decision is shared; all other evidence belongs to the selected product.</p>')+'<details class="proof"><summary>Implementation gaps and entry-point assumptions</summary><p>'+op.gap+'</p><p>The successful scenario follows the current strategy adapters and child approval handlers. The failure scenarios inject a stated condition for learning. No browser request, SQL, Kafka or certificate action is performed here.</p></details>':'<p class="study-gap">Free Sale is outside the new DR09 implementation. The checkpoints show the unsupported boundary; they do not simulate successful issuance.</p>')+'<details class="proof"><summary>Compare DR09 operations</summary>'+dr09OperationTable()+'</details><p class="src">Pinned source: Application 737816fa · Profile 75b715d5. Fictional values and IDs. Shared core relationship constraints use the recorded schema excerpts. Current running schema and end-to-end behavior are unverified.</p></section>'+(op&&service.code!=='DR09'?'<label class="field">Scenario <select id="dr09Scenario">'+Object.entries(dr09Scenarios).map(([k,v])=>'<option value="'+k+'" '+(k===scenario?'selected':'')+'>'+v+'</option>').join('')+'</select></label>':'')+'<nav class="concise-stages" aria-label="Three core flows">'+subserviceStageNames.map((label,stage)=>firstStage(stage)>=0?'<a href="'+route(firstStage(stage))+'" '+(stage===frame.stage?'aria-current="step"':'')+'><span>'+(stage+1)+'</span>'+label+'</a>':'<span class="dr09-stage-inactive">'+label+' · outside this failure scenario</span>').join('')+'</nav><label class="field">Checkpoint <select id="conciseCheckpoint">'+frames.map((f,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+(i+1)+' · '+f.title+'</option>').join('')+'</select></label><section class="panel check" id="dr09Sequence"><div class="spread"><h2>Interactive call sequence</h2><span class="tag">Checkpoint '+(index+1)+' / '+frames.length+'</span></div>'+dr09Sequence(frames,index,route)+'<p class="src">Calls are grouped reading checkpoints, not an instrumented trace. Orange dashed arrows show message handoffs; solid arrows show calls, reads or writes. Each database label identifies its owning service.</p></section><section class="panel check" id="conciseCheckpointBody"><div class="tag">'+subserviceStageNames[frame.stage]+'</div><h2>'+frame.title+'</h2><p><code>'+escapeHtml(frame.method)+'</code></p><p>'+frame.text+'</p>'+(frame.halt?'<p class="study-gap">Paused at a failure or replay boundary. The next checkpoint inspects the stated outcome; it does not resume a failed transaction.</p>':'')+'<details class="transaction-box" open><summary>Transaction and failure outcome</summary><p>'+frame.failure+'</p></details><h3>Selected request / Kafka values</h3><div id="dr09CheckpointData">'+pre(JSON.stringify(frame.data,null,2))+'</div><p class="src">Selected illustrative fields; this is not a complete runnable request or Avro envelope. The ER selection highlights related field names.</p></section>'+(op?'<section class="panel check" id="dr09ErPanel"></section>':'<section class="panel check"><h2>Existing rows remain</h2>'+bTable(['Row','Before','After'],frame.rows)+'</section>')+'<section class="panel check implementation-panel" id="conciseImplementation"></section><div class="choices check">'+(index?'<a class="btn light" href="'+route(index-1)+'">← Previous checkpoint</a>':'<a class="btn light" href="#study/'+service.code+'">← Study desk</a>')+(index<frames.length-1?'<a class="btn" href="'+route(index+1)+'">'+(frame.halt?'Inspect the outcome →':'Next checkpoint →')+'</a>':'<a class="btn" href="#study/'+service.code+'">Finish and record findings →</a>')+(scenario!=='success'?'<a class="btn light" href="'+dr09LessonRoute(service.code,0,'success')+'">Return to the full journey</a>':'')+'</div>';
- if(op)mountDr09ER(service,frames,index,scenario);else mountMethodInspector(main.querySelector('#conciseImplementation'),frame);
- main.querySelector('#conciseService').onchange=e=>{location.hash=dr09LessonRoute(e.target.value,0,'success');};
- main.querySelector('#conciseCheckpoint').onchange=e=>{location.hash=route(Number(e.target.value));};
- const scenarioSelect=main.querySelector('#dr09Scenario');if(scenarioSelect)scenarioSelect.onchange=e=>{location.hash=dr09LessonRoute(service.code,0,e.target.value);};
- const board=main.querySelector('.sequence-board');board.scrollTop=Math.max(0,board.querySelector('[aria-current="step"]').offsetTop-80);
+// Each range points into an immutable excerpt in dr09-current-evidence.js.
+function dr09Checkpoint(service, frame) {
+ const operation = currentDr09Operations[service.code];
+ if (!operation) return null;
+ const registration = service.code === 'DR09';
+ const renew = operation.type === 'RENEW', cancel = operation.type === 'TERMINATE';
+ const handler = operation.handler, app = operation.app;
+ // A diagram reads left to right: source entity, action, resulting entity or state.
+ const step = (source, action, result, ref, start, end) => ({source, action, result, ref, start, end});
+ const shared = {
+  gates: step('Saved application','validate submission','Operation gate','d9Submit',397,410),
+  payment: cancel ? step('Cancellation','return empty billing lines','No invoice items',app,128,131) : step('Main application','issue invoice','Awaiting payment','d9Submit',413,425),
+  settled: step('Submission','check whether to split','Main or child path','d9Finalize',477,491),
+  split: step('Main application','one child per product','Child applications','d9Split',54,69),
+  childReview: step('Child application','send CREATE then SUBMIT','Child review','d9Split',65,74),
+  returned: step('Returned child','share common documents','Parent and open siblings','d9Split',161,181),
+  review: step('Child decisions','roll up statuses','Parent status','d9Split',145,156),
+ };
+ const register = {
+  request: step('Registration request','read supplied products','Draft input','d9Register',99,110),
+  placement: step('Request product list','check size before saving','Main ≤ 10 · child ≤ 1','d9Register',112,120),
+  prerequisite: step('Selected licence','read establishment','Profile snapshot','d9Register',281,289),
+  persist: step('Registration strategy','delegate save','Main application','d9Register',119,137),
+  saveHeader: step('Main application','save detail','Registration header','d9Register',291,308),
+  saveProducts: step('Request products','resolve files and save','Product rows','d9Register',311,323),
+  draftCommit: step('Stored header and products','map draft','Application response','d9Register',167,176),
+  evidence: step('Saved product rows','validate each product','Submit field errors','d9Register',335,347),
+  billing: step('Saved product rows','count by application ID','Invoice quantity','d9Register',158,164),
+  copy: step('Main detail','copy prerequisite snapshot','Child detail','d9Register',231,249),
+  copyProduct: step('Indexed main product','copy facts and files','Child product row','d9Register',252,272),
+  kafka: step('Approved child','build form data','Approval payload','d9Register',186,199),
+  dispatch: step('Approved message','map request','Registration handler','d9RegisterEntry',37,45),
+  replay: step('Source application ID','look up issued detail','Skip or process','d9RegisterHandler',49,56),
+  context: step('Registration request','initialize context','Resolved profile','d9BaseRegister',71,91),
+  productOrigin: step('Selected product','set current product','Licence builder input','d9RegisterHandler',68,81),
+  mutate: step('Selected product','build and save','Registration and licence','d9RegisterHandler',78,86),
+  saveSnapshot: step('Approved product','link source and registration','Licence detail','d9RegisterHandler',88,96),
+  flush: step('Profile graph','save and flush','Pending database writes','d9BaseRegister',95,101),
+  sync: step('Changed registrations','synchronize','Registration state','d9BaseRegister',96,103),
+  publish: step('Changed licences','publish ISSUE','Certificate request','d9RegisterHandler',118,126),
+  commit: step('Registration handler','return from transaction','Registration result','d9BaseRegister',95,103)
+ };
+ const operationSteps = {
+  request: step('Request products','check supplied list size','Draft input','d9Draft',105,114),
+  preserve: step('Previous section','match licence ID','Retained product fields','d9Draft',619,641),
+  source: step('Selected licence','fetch and validate','Current Profile source','d9Source',67,76),
+  freeze: step('Profile source','copy snapshot','Draft section','d9Draft',217,227),
+  persist: step('Selected sections','attach to draft','Main application','d9Draft',242,260),
+  draftCommit: step('Stored sections','map products','Draft response','d9Draft',490,503),
+  recheck: step('Frozen section','compare detail and expiry','Current licence','d9Draft',447,454),
+  evidence: step('Stored products','validate selected operation','Submit field errors',app,...(renew?[249,266]:cancel?[91,112]:[248,269])),
+  billing: step('Selected products',cancel?'return empty list':renew?'count licences':'count variations',cancel?'No invoice lines':'Invoice quantities',app,...(renew?[132,135]:cancel?[128,131]:[139,151])),
+  copy: step('Indexed main section','copy selected product','Child section','d9Draft',374,396),
+  kafka: step('Child sections','build approved form','Approval payload','d9Draft',516,535),
+  dispatch: step('Approved message','invoke strategy adapter','Profile handler',renew?'d9RenewEntry':cancel?'d9CancelEntry':'d9UpdateEntry',renew?23:24,renew?26:27),
+  replay: step('Application ID','lock and compare receipt','Skip or continue','d9Approval',129,138),
+  targets: step('Owned profile','resolve selected products','Approval targets','d9Approval',134,142),
+  eligible: step('Approval targets','validate batch','Eligible licences',handler,...(renew?[67,86]:cancel?[53,66]:[102,120])),
+  mutate: step('Selected licence',renew?'extend validity':cancel?'terminate':'apply selected changes',renew?'Renewed licence':cancel?'Terminated licence':'Updated detail',handler,...(renew?[41,54]:cancel?[39,50]:[144,155])),
+  receipt: step('Child approval','persist and flush receipt','Replay identity','d9Approval',291,299),
+  flush: step('Changed licences','publish operation','Certificate request','d9Approval',160,167),
+  commit: step('Profile handler','complete transaction','Changes and receipt',handler,...(renew?[36,42]:cancel?[30,39]:[62,75]))
+ };
+ const failure = {
+  staleBefore:step('Saved section','holds earlier snapshot','Profile now differs','d9Draft',447,453),
+  staleFailure:step('Changed detail or expiry','reject submission','Validation error','d9Draft',447,454),
+  staleAfter:step('Rejected submit','leaves saved draft','Original section','d9Draft',449,454),
+  rollbackBefore:operationSteps.mutate,
+  rollbackFailure:{...operationSteps.commit,source:'Injected exception',action:'rollback',result:'Pending writes discarded'},
+  rollbackAfter:{...operationSteps.commit,source:'Rolled-back transaction',action:'restores previous state',result:'No new receipt'},
+  duplicateBefore:step('Repeated child approval','lookup by application ID','Existing receipt','d9Approval',232,241), duplicateCheck:step('Existing receipt','compare code and payload','Skip identical approval','d9Approval',232,241),
+  duplicateAfter:step('Identical approval','early return','Existing result','d9Approval',129,133)
+ };
+ return (registration ? register : failure)[frame.id] || (!registration && operationSteps[frame.id]) || shared[frame.id];
 }
-function dr09OperationTable(){return bTable(['Core journey','DR09 services','Exact effect'],[['Registration','DR09','New product rows split into independent child reviews and create licences after approval.'],['Renewal','DR09.01','Selected existing licences; evidence validation, expiry extension and renewal count. No product-fact edits.'],['Changes','DR09.03–.06','One GDHT-HS-U dispatch. Individual option whitelists for name, pack size, holder and manufacturer. REGENERATE output.'],['Cancellation','DR09.07','Selected ACTIVE licences become TERMINATED; profile terminates only when no licence remains open.'],['Free Sale Certificate','DR09.02','Dedicated runtime and output remain missing.']]);}
-function dr09Sequence(frames,index,route){
- const lanes=['Browser / reviewer','Application','Application DB','Kafka','Profile','Profile DB'];
- const links={request:[0,1,'HTTP'],placement:[1,1,'validate'],prerequisite:[1,4,'HTTP read'],saveHeader:[1,2,'pending write'],saveProducts:[1,2,'pending write'],copyProduct:[1,2,'copy product'],context:[4,5,'resolve / enrich'],productOrigin:[4,4,'select origin'],saveSnapshot:[4,5,'pending write'],sync:[4,5,'synchronize'],publish:[4,3,'Kafka'],preserve:[1,1,'call'],source:[1,4,'HTTP read'],freeze:[1,1,'map'],persist:[1,2,'pending write'],draftCommit:[2,1,'commit'],recheck:[1,4,'HTTP read'],evidence:[1,2,'read / validate'],gates:[1,1,'validate'],billing:[1,2,'read quantity'],payment:[1,2,'save / invoice'],settled:[1,1,'finalize'],split:[1,2,'create children'],copy:[1,2,'copy product'],childReview:[1,3,'Kafka'],returned:[1,2,'optional resubmit'],review:[0,1,'approved input'],kafka:[1,3,'Kafka'],dispatch:[3,4,'Kafka'],replay:[4,5,'lock / read'],targets:[4,5,'lock / read'],eligible:[4,4,'validate'],mutate:[4,5,'pending write'],receipt:[4,5,'pending insert'],flush:[4,5,'flush / publish'],commit:[5,4,'commit']};
- return '<div class="sequence-board dr09-sequence" tabindex="0" aria-label="Scrollable DR09 core flow sequence"><div class="sequence-canvas" style="width:max(100%,1200px)"><div class="sequence-headers" style="grid-template-columns:repeat(6,1fr)">'+lanes.map(l=>'<span>'+l+'</span>').join('')+'</div><div class="sequence-lifelines" aria-hidden="true">'+lanes.map((_,i)=>'<span style="left:'+((i+.5)*100/6)+'%"></span>').join('')+'</div>'+frames.map((f,i)=>{const [from,to,kind]=links[f.id]||[f.stage===1?1:4,f.stage===1?2:5,f.halt?'paused':'inspect'],x=(from+.5)*200,y=(to+.5)*200;return '<a href="'+route(i)+'" class="sequence-exchange '+(i===index?'selected':i<index?'completed':'future')+'" aria-current="'+(i===index?'step':'false')+'"><span class="sequence-label">'+(i+1)+' · '+f.title+'</span><span class="sequence-kind">'+kind+'</span><svg viewBox="0 0 1200 88" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="d9-seq-'+i+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#315c52"/></marker></defs><path class="'+(kind==='Kafka'?'sequence-kafka':'sequence-call')+'" d="'+(from===to?'M'+x+' 50 h35 v20 h-35':'M'+x+' 60 H'+y)+'" marker-end="url(#d9-seq-'+i+')"/></svg></a>';}).join('')+'</div></div>';
+
+// Only show relationships involved in this step. Pending objects and cross-service
+// snapshots have different lifetimes from the rows on either side of a local FK.
+function dr09RelationDiagram(service, frame) {
+ const registration=service.code==='DR09';
+ const draft=registration?'Product row':'Product section';
+ const owner=frame.stage===0||['evidence','billing','recheck'].includes(frame.id)?'Main application':'Child application';
+ const membership=[owner,'1 → many',draft];
+ const children=['Main application','1 → many','Child applications'];
+ const issued=['Registration','1 → 1','Licence'];
+ const detail=['Registration','1 → 1','Product detail'];
+ const source=['Draft section','snapshot of','Profile licence and detail'];
+ const relationship={
+  saveHeader:['Main application','1 → 1','Detail header'],saveProducts:membership,
+  persist:registration?null:membership,draftCommit:membership,evidence:membership,billing:membership,
+  preserve:membership,freeze:source,recheck:source,split:children,childReview:children,returned:children,review:children,
+  copy:registration?['Child application','1 → 1','Detail header']:membership,copyProduct:membership,kafka:membership,
+  targets:issued,mutate:issued,saveSnapshot:detail,sync:issued,staleBefore:source,staleFailure:source,staleAfter:source
+ }[frame.id];
+ if(!relationship)return '';
+ const [left,edge,right]=relationship;
+ return '<div class="dr09-relation" aria-label="Entity relationship"><span>'+left+'</span><small>'+edge+'</small><span>'+right+'</span></div>';
+}
+
+function dr09LessonRoute(code,index,scenario) {
+ return '#subservices/'+code+'/'+index+(scenario==='success'?'':'/'+scenario);
+}
+function conciseSubservices(code='DR09.03',index=0,scenario='success') {
+ const services=drServiceCatalog.filter(s=>s.family==='DR09');
+ const service=services.find(s=>s.code===code)||services.find(s=>s.code==='DR09.03');
+ const supported=!!currentDr09Operations[service.code];
+ if (!supported||service.code==='DR09') scenario='success';
+ const frames=dr09LessonFrames(service,scenario);
+ index=Math.min(Math.max(index,0),frames.length-1);
+ const frame=frames[index], route=i=>dr09LessonRoute(service.code,i,scenario);
+ const option=(value,label,selected)=>'<option value="'+value+'"'+(selected?' selected':'')+'>'+escapeHtml(label)+'</option>';
+ const stageLinks=subserviceStageNames.map((label,stage)=>{
+  const first=frames.findIndex(f=>f.stage===stage);
+  return first<0?'':'<a href="'+route(first)+'"'+(stage===frame.stage?' aria-current="step"':'')+'>'+label+'</a>';
+ }).join('');
+ const step=dr09Checkpoint(service,frame);
+ let panels='<section class="panel"><h2>Free Sale Certificate</h2><p>The pinned implementation has no DR09.02 handler to trace.</p></section>';
+ if(step){
+  const e=evidence[step.ref],lines=e.code.split('\n');
+  const snippet=lines.slice(step.start-1,step.end).join('\n').trimEnd();
+  const from=e.line+step.start-1, to=from+snippet.split('\n').length-1;
+  const url='https://github.com/Techo-Startup-Center/'+e.repo+'/blob/'+e.rev+'/'+e.path+'#L'+from+'-L'+to;
+  panels='<section class="panel" id="dr09CheckpointDiagram"><small>'+subserviceStageNames[frame.stage]+' · '+(index+1)+' / '+frames.length+'</small><h2>'+escapeHtml(frame.title)+'</h2>'+
+   '<div class="dr09-step-diagram"><strong>'+escapeHtml(step.source)+'</strong><span>→ '+escapeHtml(step.action)+' →</span><strong>'+escapeHtml(step.result)+'</strong></div>'+dr09RelationDiagram(service,frame)+'<p>'+escapeHtml(frame.text)+'</p></section>'+
+   '<section class="panel" id="conciseImplementation"><h2>Code inspection</h2><a href="'+url+'">'+escapeHtml(e.path.split('/').pop())+' · L'+from+'–'+to+'</a>'+pre(snippet)+'</section>';
+ }
+ main.innerHTML='<h1>DR09 · Core flow</h1><label class="field">Operation <select id="conciseService">'+services.map(s=>option(s.code,s.code+' · '+s.name,s.code===service.code)).join('')+'</select></label>'+
+ (supported&&service.code!=='DR09'?'<label class="field">Scenario <select id="dr09Scenario">'+Object.entries(dr09Scenarios).map(([v,l])=>option(v,l,v===scenario)).join('')+'</select></label>':'')+
+ (supported?'<nav class="concise-stages">'+stageLinks+'</nav><label class="field">Checkpoint <select id="conciseCheckpoint">'+frames.map((f,i)=>option(i,(i+1)+' · '+f.title,i===index)).join('')+'</select></label>':'')+panels+
+ (supported?'<div class="choices">'+(index?'<a class="btn light" href="'+route(index-1)+'">← Previous</a>':'')+(index+1<frames.length?'<a class="btn" href="'+route(index+1)+'">Next checkpoint →</a>':'')+'</div>':'');
+ main.querySelector('#conciseService').onchange=e=>{location.hash=dr09LessonRoute(e.target.value,0,'success');};
+ if(supported)main.querySelector('#conciseCheckpoint').onchange=e=>{location.hash=route(Number(e.target.value));};
+ const select=main.querySelector('#dr09Scenario');
+ if(select)select.onchange=e=>{location.hash=dr09LessonRoute(service.code,0,e.target.value);};
 }

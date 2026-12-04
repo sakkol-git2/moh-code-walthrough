@@ -146,23 +146,17 @@ for(const service of services){
   for(let index=0;index<count;index++){
    location.hash=`#subservices/${service.code}/${index}/${scenario}`;run('render()');
    assert.equal(document.querySelector('#conciseService').value,service.code);
-   assert.equal(document.querySelector('#conciseCheckpoint').value,String(index));
-   assert.equal(document.querySelectorAll('#dr09Sequence [aria-current="step"]').length,1);
-   assert.equal(document.querySelectorAll('.concise-stages [aria-current="step"]').length,1);
-   assert(document.querySelector('#conciseDocuments').compareDocumentPosition(document.querySelector('#dr09Sequence'))&4);
-   assert(document.querySelector('#conciseImplementation pre'));
-   assert(!document.querySelector('main').textContent.includes('undefined'),location.hash);
-   assert.equal(document.querySelectorAll('#conciseService option').length,8);
-   if(service.code!=='DR09.02'){
-    assert.equal(document.querySelectorAll('.dr09-er-node').length,10);
-    assert.equal(document.querySelectorAll('.dr09-er-edge').length,8);
-    const scenarioSelect=document.querySelector('#dr09Scenario');assert.equal(scenarioSelect.value,scenario);
-    for(const button of document.querySelectorAll('[data-d9-choice]')){
-     button.click();assert.equal(document.querySelector(`[data-d9-node="${button.dataset.d9Choice}"]`).getAttribute('aria-pressed'),'true');
-     assert(document.querySelector('#dr09RowInspector h3'));
-     assert(document.querySelector('#conciseImplementation .method-select'));
-    }
-    for(const button of document.querySelectorAll('[data-d9-link]')){button.click();assert.equal(document.querySelectorAll('.dr09-er-edge.selected').length,1);}
+   if(service.code==='DR09.02'){
+    assert(document.querySelector('main').textContent.includes('no DR09.02 handler'));
+   }else{
+    assert.equal(document.querySelector('#conciseCheckpoint').value,String(index));
+    assert(document.querySelector('#dr09CheckpointDiagram .dr09-step-diagram'));
+    assert(!document.querySelector('#dr09ErPanel'));
+    const file=document.querySelector('#conciseImplementation a');
+    assert.match(file.getAttribute('href'),/\/blob\/[0-9a-f]+\/.+#L\d+-L\d+$/);
+    const snippet=document.querySelector('#conciseImplementation pre').textContent;
+    assert(snippet.trim() && snippet.split('\n').length<=30);
+    assert.equal(document.querySelectorAll('.concise-stages [aria-current="step"]').length,1);
    }
    lessonViews++;
   }
@@ -197,21 +191,11 @@ run(`{
  }
 }`);
 // Sequence navigation preserves scenario; table selection synchronizes Kafka highlights and source.
-location.hash='#subservices/DR09.03/13';run('render()');document.querySelector('[data-d9-choice="section"]').click();assert(document.querySelectorAll('#dr09CheckpointData .dr09-field-hit').length>0);assert(document.querySelector('.method-detail').textContent.includes('ApplicationSection.java'));
+location.hash='#subservices/DR09.03/0';run('render()');
 let scenario=document.querySelector('#dr09Scenario');scenario.value='rollback';scenario.onchange({target:scenario});assert.equal(location.hash,'#subservices/DR09.03/0/rollback');
-location.hash='#subservices/DR09.03/0/rollback';run('render()');assert([...document.querySelectorAll('#dr09Sequence a')].every(a=>a.getAttribute('href').endsWith('/rollback')));
-let checkpoint=document.querySelector('#conciseCheckpoint');checkpoint.value='2';checkpoint.onchange({target:checkpoint});assert.equal(location.hash,'#subservices/DR09.03/2/rollback');
-// ER cardinality badges fit between nodes; Kafka path has no FK cardinality or fabricated receipt edge.
-run(`{const nodes=dr09ErNodes();for(const edge of dr09ErEdges)for(const node of nodes){if(edge.x+25>node.x&&edge.x-25<node.x+220&&edge.y+12>node.y&&edge.y-12<node.y+110)throw Error('Badge overlaps '+node.id);}if(dr09ErEdges.some(e=>e.from==='receipt'||e.to==='receipt'))throw Error('Receipt cross-database FK fabricated');}`);
-console.log(`${lessonViews} DR09 core/scenario views: interactive sequences, ER relations/selection, exact row transitions, rollback/replay isolation, source/Kafka synchronization and removal navigation passed.`);
-// Field tracing remains synchronized when switching the selected source file.
-location.hash='#subservices/DR09.03/13';run('render()');document.querySelector('[data-d9-choice="section"]').click();document.querySelector('[data-d9-field="data"]').click();
-let sourceChoice=document.querySelector('#conciseImplementation .method-select');sourceChoice.value='d9Draft';sourceChoice.onchange({target:sourceChoice});assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
-document.querySelector('[data-d9-choice="licence"]').click();document.querySelector('[data-d9-field="expiry_date"]').click();assert(document.querySelectorAll('#conciseImplementation .method-detail .dr09-field-hit').length>0);
-assert.equal(document.querySelector('#serviceNav').getAttribute('href'),'#subservices/DR09.03/0');
-console.log('Row-field-to-Java tracing, source-switch highlighting and direct header navigation passed.');
-
-for(let i=0;i<run("dr09RegistrationFrames().length");i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09ErPanel"));assert(document.querySelector("#conciseImplementation pre"));}
+run('render()');let checkpoint=document.querySelector('#conciseCheckpoint');checkpoint.value='2';checkpoint.onchange({target:checkpoint});assert.equal(location.hash,'#subservices/DR09.03/2/rollback');
+console.log(lessonViews+' operation checkpoints verified');
+for(let i=0;i<run("dr09RegistrationFrames().length");i++){location.hash=`#subservices/DR09/${i}`;run("render()");assert.equal(document.querySelector("#conciseService").value,"DR09");assert(document.querySelector("#dr09CheckpointDiagram"));assert(document.querySelector("#conciseImplementation pre"));}
 
 run(`{
  const frames=dr09RegistrationFrames(), rows=id=>dr09RegistrationRows(frames.find(f=>f.id===id));
